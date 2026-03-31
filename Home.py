@@ -42,14 +42,14 @@ st.markdown("""
 # --- HEADER SECTION ---
 st.markdown("<div class='title-container'><h1 class='main-title'>Business Intelligence & Solutions (BIS) </h1><p style='color: #666;'>AKA The Shadow Government</p></div>", unsafe_allow_html=True)
 
-st.markdown("<div class='title-container'><h1 class='main-title'> Pineapple Motor Leads Quotes and Sales</h1><p style='color: #666;'>Lead Performance, Conversion & Collection Analytics</p></div>", unsafe_allow_html=True)
+st.markdown("<div class='title-container'><h1 class='main-title'> Finance and Operations</h1><p style='color: #666;'>Premium, Collections & Mandate Analytics</p></div>", unsafe_allow_html=True)
 
 # --- HERO IMAGE ---
-try:
-    image = Image.open('data/image.png')
-    st.image(image, caption='The Pineapple Data Squad in Action', use_container_width=True)
-except:
-    st.warning("Intelligence Team Image placeholder (Check path: 'data/image.png')")
+# try:
+#     image = Image.open('data/image.png')
+#     st.image(image, caption='The Pineapple Data Squad in Action', use_container_width=True)
+# except:
+#     st.warning("Intelligence Team Image placeholder (Check path: 'data/image.png')")
 
 st.divider()
 
