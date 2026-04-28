@@ -1,5 +1,4 @@
 import os
-from datetime import date
 
 import boto3
 import pandas as pd
@@ -10,7 +9,7 @@ import snowflake.connector
 
 load_dotenv()
 
-st.set_page_config(page_title="Claims Ops", layout="wide")
+st.set_page_config(page_title="Quick Access OPS", layout="wide")
 
 st.markdown(
     """
@@ -103,16 +102,6 @@ def _get_env(name: str, default: str | None = None) -> str | None:
     return value
 
 
-def _to_date(value):
-    if value is None:
-        return None
-    if isinstance(value, date):
-        return value
-    if hasattr(value, "date"):
-        return value.date()
-    return None
-
-
 def _chunks(items, size):
     for i in range(0, len(items), size):
         yield items[i : i + size]
@@ -162,15 +151,6 @@ def _distinct_values(table: str, column: str) -> list:
     return df[column].tolist()
 
 
-@st.cache_data(show_spinner=False)
-def _min_max_dates(table: str, column: str):
-    sql = f"SELECT MIN({column}) AS MIN_VAL, MAX({column}) AS MAX_VAL FROM {table}"
-    df = _fetch_df(sql)
-    min_val = df.loc[0, "MIN_VAL"]
-    max_val = df.loc[0, "MAX_VAL"]
-    return min_val, max_val
-
-
 def _build_filters(date_filters, cat_filters, text_filters):
     clauses = []
     params = []
@@ -179,6 +159,12 @@ def _build_filters(date_filters, cat_filters, text_filters):
         if start and end:
             clauses.append(f"{column} BETWEEN %s AND %s")
             params.extend([start, end])
+        elif start:
+            clauses.append(f"{column} >= %s")
+            params.append(start)
+        elif end:
+            clauses.append(f"{column} <= %s")
+            params.append(end)
 
     for column, values in cat_filters.items():
         if values:
@@ -194,8 +180,8 @@ def _build_filters(date_filters, cat_filters, text_filters):
     return clauses, params
 
 
-st.title("Claims Ops")
-st.caption("Operational overview for collections and open claims.")
+st.title("Quick Access OPS")
+st.caption("Operational overview for quick access collections and open claims.")
 
 
 
@@ -207,6 +193,7 @@ quick_access_columns = [
     "LAST_COLLECTION",
     "LAST_NON_PAYMENT",
     "COVER_START_DATE",
+    "COVER_END_DATE",
     "COVER_PERIOD",
     "DEDUCTION_DUE_DATE",
     "CLIENT_ACCOUNT_STRIKE_DATE",
@@ -216,18 +203,14 @@ quick_access_columns = [
     "AMT",
     "PAYMENT_STATUS_CODE",
     "PAYMENT_STATUS_V2",
+    "ERROR_CODE",
+    "ERROR_CODE_DESC",
     "SUCCESS_DATE",
     "UNPAID_DATE",
 ]
 
 quick_access_date_cols = [
-    "LAST_COLLECTION",
-    "LAST_NON_PAYMENT",
-    "COVER_START_DATE",
-    "DEDUCTION_DUE_DATE",
     "CLIENT_ACCOUNT_STRIKE_DATE",
-    "SUCCESS_DATE",
-    "UNPAID_DATE",
 ]
 
 quick_access_cat_cols = [
@@ -269,23 +252,15 @@ tab_choice = st.radio("Page", ["Quick Access Collections", "Open Claims Report"]
 
 if tab_choice == "Quick Access Collections":
     with st.form("quick_access_filters"):
-        date_filters = {}
         st.markdown('<div class="section-card">', unsafe_allow_html=True)
-        st.markdown('<div class="section-title">Date Filters</div>', unsafe_allow_html=True)
-        for group in _chunks(quick_access_date_cols, 4):
-            cols = st.columns(4)
-            for idx, col in enumerate(group):
-                with cols[idx]:
-                    min_val, max_val = _min_max_dates(quick_access_table, col)
-                    min_date = _to_date(min_val)
-                    max_date = _to_date(max_val)
-                    if min_date and max_date:
-                        default_range = (min_date, max_date)
-                    else:
-                        default_range = (date.today(), date.today())
-                    selected = st.date_input(col, value=default_range)
-                    if isinstance(selected, tuple) and len(selected) == 2:
-                        date_filters[col] = selected
+        st.markdown('<div class="section-title">Policy Filter & Controls</div>', unsafe_allow_html=True)
+        cols = st.columns(4)
+        with cols[0]:
+            text_filters = {"POLICY_NO": st.text_input("POLICY_NO")}
+        with cols[1]:
+            row_limit = st.number_input("Row limit", min_value=100, max_value=50000, value=5000, step=100)
+        with cols[2]:
+            apply_filters = st.form_submit_button("Apply")
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.markdown('<div class="section-card">', unsafe_allow_html=True)
@@ -301,15 +276,18 @@ if tab_choice == "Quick Access Collections":
         st.markdown("</div>", unsafe_allow_html=True)
 
         st.markdown('<div class="section-card">', unsafe_allow_html=True)
-        st.markdown('<div class="section-title">Search & Limits</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-title">Client Account Strike Date</div>', unsafe_allow_html=True)
+        st.markdown('<div class="muted">Leave blank to return all dates.</div>', unsafe_allow_html=True)
         cols = st.columns(4)
         with cols[0]:
-            text_filters = {"POLICY_NO": st.text_input("Policy No contains")}
+            strike_start = st.date_input("From", value=None)
         with cols[1]:
-            row_limit = st.number_input("Row limit", min_value=100, max_value=50000, value=5000, step=100)
-        with cols[2]:
-            apply_filters = st.form_submit_button("Apply")
+            strike_end = st.date_input("To", value=None)
         st.markdown("</div>", unsafe_allow_html=True)
+
+        date_filters = {
+            quick_access_date_cols[0]: (strike_start, strike_end),
+        }
 
     if apply_filters:
         clauses, params = _build_filters(date_filters, cat_filters, text_filters)
