@@ -221,7 +221,7 @@ quick_access_cat_cols = [
     "PAYMENT_STATUS_CODE",
     "COVER_PERIOD",
     "SUBMISSION_TYPE",
-    "PA_COLLECTION_TYPE",
+    "COLLECTION_METHOD",
 ]
 
 open_claims_columns = [
